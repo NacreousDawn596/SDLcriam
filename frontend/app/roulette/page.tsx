@@ -23,6 +23,18 @@ function wheelSlicePath(index: number, count: number) {
     " A 382 382 0 " + (step > 180 ? 1 : 0) + " 1 " + end.x + " " + end.y + " Z";
 }
 
+function rotationForWinner(index: number, count: number, currentRotation: number) {
+  // Slices are drawn clockwise from the 12 o'clock position. Calculate the
+  // selected slice's actual center and rotate that center back to the needle.
+  const pointerAngle = -90;
+  const sliceSize = 360 / count;
+  const sliceCenter = -90 + (index + 0.5) * sliceSize;
+  const targetRotation = ((pointerAngle - sliceCenter) % 360 + 360) % 360;
+  const currentOffset = ((currentRotation % 360) + 360) % 360;
+  const correction = (targetRotation - currentOffset + 360) % 360;
+  return currentRotation + 6 * 360 + correction;
+}
+
 function wheelLabel(name: string, count: number) {
   const max = count <= 5 ? 22 : count <= 10 ? 15 : count <= 18 ? 11 : count <= 30 ? 8 : 5;
   return name.length > max ? name.slice(0, max - 1) + "…" : name;
@@ -80,12 +92,7 @@ export default function QueuePage() {
         await refresh();
         throw new Error("The queue changed during the draw. The wheel has been refreshed; spin again.");
       }
-      const segmentSize = 360 / wheelSnapshot.length;
-      const winnerCenter = (winnerIndex + 0.5) * segmentSize;
-      const desiredRotation = (360 - (winnerCenter % 360)) % 360;
-      const currentRotation = ((rotation % 360) + 360) % 360;
-      const alignment = (desiredRotation - currentRotation + 360) % 360;
-      setRotation(rotation + 6 * 360 + alignment);
+      setRotation(rotationForWinner(winnerIndex, wheelSnapshot.length, rotation));
       await new Promise((resolve) => window.setTimeout(resolve, 5350));
       setSelected(drawn.team_name);
       setAnnouncementName(drawn.team_name);
@@ -168,11 +175,8 @@ export default function QueuePage() {
                   </filter>
                 </defs>
                 <g
-                  style={{
-                    transform: "rotate(" + rotation + "deg)",
-                    transformOrigin: "400px 400px",
-                    transition: spinning ? "transform 5.2s cubic-bezier(0.10, 0.78, 0.12, 1)" : "none",
-                  }}
+                  className={spinning ? "wheel-rotor wheel-rotor-spinning" : "wheel-rotor"}
+                  style={{ transform: "rotate(" + rotation + "deg)" }}
                   filter="url(#wheelShadow)"
                 >
                   <circle cx="400" cy="400" r="390" fill="#17121f" stroke="#4b3b65" strokeWidth="15" />

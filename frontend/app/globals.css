@@ -73,6 +73,15 @@ main { position: relative; z-index: 1; }
   overflow: visible;
   padding: 4px 0;
 }
+.wheel-rotor {
+  /* SVG viewBox coordinates, not CSS pixels: keep the pivot at (400, 400). */
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transition: none;
+}
+.wheel-rotor-spinning {
+  transition: transform 5.2s cubic-bezier(0.10, 0.78, 0.12, 1);
+}
 .wheel-stage {
   height: 100%;
   width: auto;

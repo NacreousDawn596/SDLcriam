@@ -143,6 +143,65 @@ def test_ten_minute_cap_ends_attempt(app_client):
         db.commit()
 
     state = client.get("/api/sdl/state").json()
-    assert state["active_run"] is None
-    assert state["recent_runs"][0]["status"] == "time_limit"
-    assert state["recent_runs"][0]["elapsed_ms"] == 1000
+    assert state["active_run"]["id"] == run_id
+    assert state["active_run"]["status"] == "time_limit"
+    assert state["active_run"]["elapsed_ms"] == 1000
+
+    released = client.post("/api/sdl/runs/next")
+    assert released.status_code == 200
+    after_next = client.get("/api/sdl/state").json()
+    assert after_next["active_run"] is None
+    assert after_next["recent_runs"][0]["status"] == "time_limit"
+    assert after_next["recent_runs"][0]["elapsed_ms"] == 1000
+
+
+def test_finish_preserves_final_result_until_next_run_is_pressed(app_client):
+    client, _session_factory = app_client
+    client.post("/api/sdl/teams", json={"name": "FinishBot"})
+    client.post("/api/sdl/teams", json={"name": "NextBot"})
+    client.post("/api/sdl/queue/draw")
+    client.post("/api/sdl/queue/draw")
+
+    run_id = client.post("/api/sdl/runs/start-next").json()["id"]
+    client.post(f"/api/sdl/runs/{run_id}/actions", json={"action_type": "phase_a"})
+    finished = client.post(f"/api/sdl/runs/{run_id}/finish")
+    assert finished.status_code == 200
+    final_score = finished.json()["score"]
+
+    state = client.get("/api/sdl/state").json()
+    assert state["active_run"]["id"] == run_id
+    assert state["active_run"]["status"] == "completed"
+    assert state["active_run"]["score"] == final_score
+    assert len(state["active_run"]["events"]) == 1
+
+    blocked = client.post("/api/sdl/runs/start-next")
+    assert blocked.status_code == 409
+    assert client.post("/api/sdl/runs/next").status_code == 200
+    assert client.get("/api/sdl/state").json()["active_run"] is None
+
+    second_run = client.post("/api/sdl/runs/start-next")
+    assert second_run.status_code == 200
+    assert second_run.json()["id"] != run_id
+    old_result = next(item for item in client.get("/api/sdl/state").json()["recent_runs"] if item["id"] == run_id)
+    assert old_result["score"] == final_score
+    assert len(old_result["events"]) == 1
+
+
+def test_skip_waiting_team_preserves_queue_entry_and_excludes_it_from_start(app_client):
+    client, _session_factory = app_client
+    client.post("/api/sdl/teams", json={"name": "SkipBot"})
+    client.post("/api/sdl/teams", json={"name": "RunBot"})
+    draw_one = client.post("/api/sdl/queue/draw").json()
+    draw_two = client.post("/api/sdl/queue/draw").json()
+
+    skipped = client.post(f"/api/sdl/queue/{draw_one['id']}/skip")
+    assert skipped.status_code == 200
+    assert skipped.json()["status"] == "skipped"
+
+    started = client.post("/api/sdl/runs/start-next")
+    assert started.status_code == 200
+    assert started.json()["team_id"] == draw_two["team_id"]
+
+    state = client.get("/api/sdl/state").json()
+    skipped_entry = next(entry for entry in state["queue"] if entry["id"] == draw_one["id"])
+    assert skipped_entry["status"] == "skipped"

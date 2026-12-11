@@ -17,7 +17,7 @@ export interface SDLQueueEntry {
   team_id: number;
   team_name: string;
   position: number;
-  status: "waiting" | "running" | "finished";
+  status: "waiting" | "running" | "finished" | "skipped";
 }
 
 export interface SDLScoreEvent {
@@ -94,6 +94,8 @@ export const sdlApi = {
   addTeam: (name: string) =>
     request<SDLTeam>("/teams", { method: "POST", body: JSON.stringify({ name }) }),
   drawNext: () => request<SDLQueueEntry>("/queue/draw", { method: "POST" }),
+  skipQueue: (entryId: number) => request<SDLQueueEntry>(`/queue/${entryId}/skip`, { method: "POST" }),
+  nextRun: () => request<{ ready: boolean; released_run_id: number | null }>("/runs/next", { method: "POST" }),
   startNext: () => request<SDLRun>("/runs/start-next", { method: "POST" }),
   pause: (runId: number) => request<SDLRun>(`/runs/${runId}/pause`, { method: "POST" }),
   resume: (runId: number) => request<SDLRun>(`/runs/${runId}/resume`, { method: "POST" }),

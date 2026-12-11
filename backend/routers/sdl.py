@@ -77,10 +77,7 @@ def _expire_if_needed(db: Session, run: SDLRun | None, settings: SDLSettings) ->
     queue_entry = db.query(SDLQueueEntry).filter(SDLQueueEntry.id == run.queue_entry_id).first()
     if queue_entry:
         queue_entry.status = "finished"
-    state = _state(db)
-    if state.active_run_id == run.id:
-        state.active_run_id = None
-        state.updated_at = datetime.utcnow()
+    # Keep the stopped run selected until the operator explicitly advances.
     db.commit()
     return True
 
@@ -242,6 +239,43 @@ async def draw_next_team(db: Session = Depends(get_db)):
     return {"id": entry.id, "team_id": selected.id, "team_name": selected.name, "position": position, "status": "waiting"}
 
 
+@router.post("/queue/{entry_id}/skip")
+async def skip_queue_entry(entry_id: int, db: Session = Depends(get_db)):
+    entry = db.query(SDLQueueEntry).filter(SDLQueueEntry.id == entry_id).first()
+    if entry is None:
+        raise HTTPException(404, "Queue entry not found")
+    if entry.status != "waiting":
+        raise HTTPException(409, "Only a waiting team can be skipped.")
+    entry.status = "skipped"
+    db.commit()
+    team = db.query(Team).filter(Team.id == entry.team_id).first()
+    payload = {
+        "id": entry.id,
+        "team_id": entry.team_id,
+        "team_name": team.name if team else f"Team {entry.team_id}",
+        "position": entry.position,
+        "status": entry.status,
+    }
+    await manager.broadcast(_broadcast_state_event("sdl_queue_updated", queue_entry=payload))
+    return payload
+
+
+@router.post("/runs/next")
+async def prepare_next_run(db: Session = Depends(get_db)):
+    state = _state(db)
+    active = db.query(SDLRun).filter(SDLRun.id == state.active_run_id).first() if state.active_run_id else None
+    if active is None:
+        return {"ready": True, "released_run_id": None}
+    if active.status in {"running", "paused"}:
+        raise HTTPException(409, "Finish the current run before moving to the next team.")
+    released_run_id = active.id
+    state.active_run_id = None
+    state.updated_at = datetime.utcnow()
+    db.commit()
+    await manager.broadcast(_broadcast_state_event("sdl_next_run_ready", previous_run_id=released_run_id))
+    return {"ready": True, "released_run_id": released_run_id}
+
+
 @router.post("/runs/start-next")
 async def start_next_run(db: Session = Depends(get_db)):
     settings = _settings(db)
@@ -249,9 +283,8 @@ async def start_next_run(db: Session = Depends(get_db)):
     active = db.query(SDLRun).filter(SDLRun.id == state.active_run_id).first() if state.active_run_id else None
     if active and _expire_if_needed(db, active, settings):
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=active.id))
-        active = None
-    if active:
-        raise HTTPException(409, "Finish or pause the current runner before starting the next one.")
+    if active is not None:
+        raise HTTPException(409, "Press NEXT RUN to release the current result before starting another team.")
 
     entry = (
         db.query(SDLQueueEntry)
@@ -335,10 +368,8 @@ async def finish_run(run_id: int, db: Session = Depends(get_db)):
     entry = db.query(SDLQueueEntry).filter(SDLQueueEntry.id == run.queue_entry_id).first()
     if entry:
         entry.status = "finished"
-    state = _state(db)
-    if state.active_run_id == run.id:
-        state.active_run_id = None
-        state.updated_at = datetime.utcnow()
+    # Preserve the pointer so the final score and events stay on the board.
+    # The operator releases this result through POST /runs/next.
     db.commit()
     payload = _run_payload(db, run, settings)
     await manager.broadcast(_broadcast_state_event("sdl_run_finished", run_id=run.id, score=payload["score"]))

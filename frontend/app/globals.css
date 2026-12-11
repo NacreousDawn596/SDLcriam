@@ -356,3 +356,328 @@ main { position: relative; z-index: 1; }
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Compact projector scoreboard */
+.projector-screen {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.projector-layout {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 12px;
+}
+.projector-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.projector-center {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vh, 22px);
+  padding: 10px 0;
+}
+.projector-team-name {
+  max-width: 100%;
+  color: #fff;
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: clamp(2rem, 4.2vw, 5rem);
+  font-weight: 900;
+  line-height: .98;
+  letter-spacing: -.045em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 8px 45px rgba(139,92,246,.22);
+}
+.projector-score-clock {
+  display: grid;
+  width: min(100%, 1080px);
+  grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr);
+  align-items: stretch;
+  gap: clamp(10px, 2vw, 22px);
+}
+.projector-clock {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 22px;
+  background: rgba(0,0,0,.18);
+  padding: clamp(10px, 2vh, 22px);
+}
+.projector-eyebrow {
+  color: rgba(196,181,253,.78);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: clamp(8px, .75vw, 11px);
+  font-weight: 700;
+  letter-spacing: .24em;
+}
+.projector-time {
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: clamp(3.2rem, 7.2vw, 7.5rem);
+  font-weight: 900;
+  line-height: .95;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+}
+.projector-remaining {
+  margin-top: 9px;
+  color: #71717a;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: clamp(8px, .75vw, 11px);
+  letter-spacing: .16em;
+}
+.projector-score {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(196,181,253,.32);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(167,139,250,.18), transparent 72%),
+    linear-gradient(145deg, rgba(76,29,149,.23), rgba(20,15,30,.94));
+  padding: clamp(12px, 2vh, 24px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 45px rgba(109,40,217,.13);
+}
+.projector-score-value {
+  margin-top: 5px;
+  color: #f5f0ff;
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: clamp(4rem, 8.5vw, 8.5rem);
+  font-weight: 900;
+  line-height: .9;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 40px rgba(196,181,253,.2);
+}
+.projector-score-unit {
+  margin-top: 8px;
+  color: #c4b5fd;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: clamp(8px, .7vw, 10px);
+  font-weight: 700;
+  letter-spacing: .28em;
+}
+.projector-progress {
+  height: 7px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255,255,255,.07);
+}
+.projector-progress > div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c3aed, #c4b5fd);
+  box-shadow: 0 0 18px rgba(167,139,250,.5);
+  transition: width 250ms linear;
+}
+.projector-phases {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.projector-phase {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 13px;
+  background: rgba(255,255,255,.025);
+  padding: clamp(7px, 1.3vh, 14px) 5px;
+}
+.projector-phase.is-done {
+  border-color: rgba(167,139,250,.38);
+  background: rgba(139,92,246,.15);
+}
+.projector-phase span,
+.projector-phase small {
+  color: #71717a;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: clamp(7px, .6vw, 9px);
+}
+.projector-phase b {
+  margin-top: 2px;
+  color: #fff;
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: clamp(18px, 2vw, 28px);
+  font-weight: 900;
+}
+.projector-phase.is-done small { color: #c4b5fd; }
+.projector-bonuses {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.projector-bonuses span {
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 9px;
+  background: rgba(255,255,255,.025);
+  padding: 7px 10px;
+  color: #a1a1aa;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 8px;
+  letter-spacing: .1em;
+}
+.projector-bonuses .bonus-active {
+  border-color: rgba(167,139,250,.3);
+  color: #c4b5fd;
+}
+.projector-controls {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+.projector-button {
+  min-width: 150px;
+  min-height: 44px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px;
+  padding: 10px 22px;
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  transition: transform 150ms ease, background 150ms ease;
+}
+.projector-button:hover { transform: translateY(-1px); }
+.projector-button:disabled { cursor: not-allowed; opacity: .4; }
+.button-start {
+  border-color: rgba(196,181,253,.45);
+  background: linear-gradient(110deg, #6d28d9, #8b5cf6);
+  color: white;
+  box-shadow: 0 8px 28px rgba(139,92,246,.22);
+}
+.button-pause {
+  border-color: rgba(252,211,77,.3);
+  background: rgba(245,158,11,.1);
+  color: #fde68a;
+}
+.button-finish {
+  border-color: rgba(251,113,133,.32);
+  background: rgba(244,63,94,.1);
+  color: #fecdd3;
+}
+.projector-sidebar {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.projector-queue {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.projector-queue-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167,139,250,.35) transparent;
+}
+.projector-latest { flex: 0 0 auto; }
+
+/* Jury touch controls */
+.jury-screen { background: transparent; }
+.jury-content { padding-bottom: 20px; }
+.jury-run-card {
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(139,92,246,.14), transparent 46%),
+    linear-gradient(145deg, rgba(24,24,27,.98), rgba(15,15,18,.98));
+}
+.jury-control-button {
+  min-height: 46px;
+  flex: 1 1 auto;
+  border-radius: 12px;
+  padding: 11px 18px;
+  font-family: "Space Grotesk", "DM Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  transition: transform 140ms ease, background 140ms ease;
+}
+.jury-control-button:hover { transform: translateY(-1px); }
+.jury-control-button:disabled { cursor: not-allowed; opacity: .4; }
+.jury-phase-card { min-height: 88px; }
+.jury-action-card { min-height: 88px; }
+
+@media (max-height: 790px) and (min-width: 901px) {
+  .projector-screen { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  .projector-layout, .projector-sidebar { gap: 8px; }
+  .projector-main { padding: 12px; }
+  .projector-center { gap: 8px; padding: 5px 0; }
+  .projector-team-name { font-size: clamp(1.75rem, 3.5vw, 3.7rem); }
+  .projector-time { font-size: clamp(3rem, 6.5vw, 5.6rem); }
+  .projector-score-value { font-size: clamp(3.6rem, 7vw, 6.8rem); }
+  .projector-clock, .projector-score { padding: 10px; }
+  .projector-phase { padding: 5px; }
+  .projector-controls { gap: 7px; }
+  .projector-button { min-height: 38px; padding: 7px 18px; }
+}
+
+@media (max-width: 900px) {
+  .projector-screen {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .projector-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(600px, auto) auto;
+  }
+  .projector-main { min-height: 600px; }
+  .projector-sidebar { overflow: visible; }
+  .projector-queue { max-height: 420px; min-height: 170px; }
+  .projector-queue-list { overflow-y: auto; }
+}
+
+@media (max-width: 560px) {
+  .projector-score-clock { grid-template-columns: minmax(0, 1fr); }
+  .projector-time { font-size: clamp(3.2rem, 15vw, 5rem); }
+  .projector-score-value { font-size: 4.5rem; }
+  .projector-team-name { font-size: clamp(1.8rem, 9vw, 3rem); }
+  .projector-layout { grid-template-rows: minmax(690px, auto) auto; }
+  .projector-main { min-height: 690px; }
+  .projector-button { flex: 1 1 100%; }
+  .jury-phase-card { min-height: 74px; padding: 8px 3px; }
+  .jury-phase-card span { font-size: 7px; }
+  .jury-phase-card span:last-child { font-size: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projector-button, .jury-control-button { transition: none !important; }
+}

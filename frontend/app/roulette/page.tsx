@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSDLState } from "@/hooks/useSDLState";
@@ -51,6 +52,7 @@ export default function QueuePage() {
   const [rotation, setRotation] = useState(0);
   const [spinWheelTeams, setSpinWheelTeams] = useState<SDLTeam[]>([]);
   const [notice, setNotice] = useState("");
+  const [skippingId, setSkippingId] = useState<number | null>(null);
   const [penaltyValue, setPenaltyValue] = useState("5");
   const queuedIds = useMemo(() => new Set(state?.queue.map((entry) => entry.team_id) ?? []), [state?.queue]);
   const available = state?.teams.filter((team) => !queuedIds.has(team.id)) ?? [];
@@ -124,13 +126,28 @@ export default function QueuePage() {
     }
   }
 
+  async function skipTeam(entryId: number) {
+    if (skippingId !== null) return;
+    setSkippingId(entryId);
+    setNotice("");
+    try {
+      await sdlApi.skipQueue(entryId);
+      await refresh();
+      setNotice("Team skipped.");
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "Could not skip the team.");
+    } finally {
+      setSkippingId(null);
+    }
+  }
+
   const labelFontSize = wheelTeams.length <= 5 ? 25 : wheelTeams.length <= 10 ? 19 : wheelTeams.length <= 18 ? 14 : 10;
 
   return (
     <main className="roulette-screen flex flex-col gap-3 px-3 py-3 sm:px-4 lg:px-5">
       <header className="roulette-header mx-auto flex w-full max-w-[1900px] shrink-0 items-center justify-between gap-3">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-violet-400/30 bg-violet-500/10 font-display text-xs font-black text-violet-300">SDL</span>
+          <Image src="/sdl-mock-logo.jpg" alt="SDL" width={48} height={48} className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-violet-300/30" priority />
           <span className="min-w-0">
             <span className="block truncate font-display text-sm font-bold tracking-[0.16em] text-white">QUEUE & DRAW</span>
             <span className="block font-mono text-[9px] tracking-widest text-zinc-500">COMPETITION CONTROL</span>
@@ -263,7 +280,11 @@ export default function QueuePage() {
                 <div key={entry.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2 py-1.5">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 font-mono text-[9px] font-bold text-violet-200">{String(entry.position).padStart(2, "0")}</span>
                   <p className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-200">{entry.team_name}</p>
-                  <span className={"shrink-0 font-mono text-[7px] tracking-wider " + (entry.status === "finished" ? "text-zinc-600" : entry.status === "running" ? "text-violet-200" : "text-zinc-500")}>{entry.status === "finished" ? "DONE" : entry.status === "running" ? "LIVE" : "WAIT"}</span>
+                  {entry.status === "waiting" ? (
+                    <button onClick={() => void skipTeam(entry.id)} disabled={skippingId !== null} className="shrink-0 rounded-md border border-white/10 px-2 py-1 font-mono text-[7px] tracking-wider text-zinc-500 hover:border-rose-300/30 hover:text-rose-200 disabled:opacity-30">{skippingId === entry.id ? "…" : "SKIP"}</button>
+                  ) : (
+                    <span className={"shrink-0 font-mono text-[7px] tracking-wider " + (entry.status === "finished" ? "text-zinc-600" : entry.status === "running" ? "text-violet-200" : "text-rose-200")}>{entry.status === "finished" ? "DONE" : entry.status === "running" ? "LIVE" : "SKIPPED"}</span>
+                  )}
                 </div>
               ))}
               {!state?.queue.length && <p className="py-5 text-center text-xs text-zinc-500">No teams drawn yet.</p>}

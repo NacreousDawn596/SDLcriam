@@ -23,6 +23,7 @@ export default function ProjectorPage() {
   const phaseRemaining = usePhaseCountdown(
     run?.id ?? null,
     run?.active_phase ?? null,
+    run?.phase_penalties ?? 0,
     run?.status ?? "idle",
     run?.phase_remaining_ms ?? phaseLimitMs,
     phaseLimitMs,

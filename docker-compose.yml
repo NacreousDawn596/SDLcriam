@@ -28,7 +28,10 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+
     depends_on:
       backend:
         condition: service_healthy

@@ -76,6 +76,7 @@ export default function ProjectorPage() {
         <nav className="flex gap-2">
           <Link href="/roulette" className="rounded-lg border border-white/10 px-3 py-2 font-mono text-[9px] tracking-widest text-zinc-300 hover:border-violet-400/40">QUEUE</Link>
           <Link href="/jury" className="rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 py-2 font-mono text-[9px] tracking-widest text-violet-200">JURY ↗</Link>
+          <Link href="/leaderboard" className="rounded-lg border border-sky-300/25 bg-sky-300/[0.06] px-3 py-2 font-mono text-[9px] tracking-widest text-sky-100">RANKING ↗</Link>
         </nav>
       </header>
 

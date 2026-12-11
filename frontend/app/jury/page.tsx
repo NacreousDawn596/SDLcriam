@@ -94,7 +94,10 @@ export default function JuryPage() {
           <Image src="/sdl-mock-logo.jpg" alt="SDL" width={48} height={48} className="h-10 w-10 rounded-xl object-cover ring-1 ring-violet-300/30" priority />
           <span className="font-display text-sm font-bold tracking-[0.16em] text-white">JURY CONTROL</span>
         </Link>
-        <Link href="/timer" className="rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 py-2 font-mono text-[9px] tracking-widest text-violet-200">PROJECTOR ↗</Link>
+        <nav className="flex gap-2">
+          <Link href="/leaderboard" className="rounded-lg border border-sky-300/25 bg-sky-300/[0.06] px-3 py-2 font-mono text-[9px] tracking-widest text-sky-100">LEADERBOARD ↗</Link>
+          <Link href="/timer" className="rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 py-2 font-mono text-[9px] tracking-widest text-violet-200">PROJECTOR ↗</Link>
+        </nav>
       </header>
 
       <section className="jury-content mx-auto mt-4 max-w-5xl">

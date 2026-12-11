@@ -27,7 +27,7 @@ export default function Home() {
         <h1 className="max-w-5xl font-display text-5xl font-black leading-[0.95] tracking-tight text-white sm:text-7xl lg:text-8xl">
           ONE TRACK.<br /><span className="text-violet-300">ONE RUNNER.</span><br />ONE SCORE.
         </h1>
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {destinations.map((item) => (
             <Link key={item.href} href={item.href} className="group home-destination panel flex min-h-56 flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-1 hover:border-violet-400/40">
               <span className="font-mono text-[10px] tracking-[0.2em] text-violet-300">{item.number} / SDL</span>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatSDLTime, sdlApi } from "@/lib/sdl";
+import { sdlApi } from "@/lib/sdl";
 import type { SDLLeaderboardEntry } from "@/lib/sdl";
 
 export default function LeaderboardPage() {
@@ -88,7 +88,7 @@ export default function LeaderboardPage() {
               </div>
             ) : (
               <div className="grid items-end gap-3 md:grid-cols-3">
-                {[podium[1], podium[0], podium[2]].filter(Boolean).map((entry, index) => {
+                {[podium[1], podium[0], podium[2]].filter(Boolean).map((entry) => {
                   const first = entry.rank === 1;
                   return (
                     <div key={entry.team_id} className={"leaderboard-stat flex min-h-44 flex-col items-center justify-center rounded-2xl px-4 py-5 text-center " + (first ? "order-first md:order-none md:min-h-56" : "md:min-h-44")}>

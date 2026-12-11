@@ -6,9 +6,10 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./backend/tournament.db:/app/tournament.db
+      - sdl_data:/data
     environment:
       - PYTHONUNBUFFERED=1
+      - DATABASE_URL=sqlite:////data/tournament.db
     healthcheck:
       test:
         - CMD
@@ -31,3 +32,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  sdl_data:

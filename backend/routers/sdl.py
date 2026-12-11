@@ -5,12 +5,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Team
-from sdl_models import SDLQueueEntry, SDLRun, SDLScoreEvent, SDLSettings, SDLState
-from services.sdl_rules import PHASES, PHASE_LABELS, completed_phases, phase_time_penalty, score_total
+from sdl_models import SDLPhasePenaltyMarker, SDLQueueEntry, SDLRun, SDLScoreEvent, SDLSettings, SDLState
+from services.sdl_rules import PHASES, PHASE_LABELS, completed_phases, score_total
 from services.websocket_manager import manager
 
 router = APIRouter()
@@ -101,6 +102,114 @@ def _event_payload(event: SDLScoreEvent) -> dict:
     }
 
 
+def _active_phase_state(run: SDLRun, events: list[SDLScoreEvent], settings: SDLSettings) -> dict:
+    completed = completed_phases(events)
+    active_phase = next((phase for phase in PHASES if phase not in completed), None)
+    if active_phase is None:
+        return {
+            "active_phase": None,
+            "phase_elapsed_ms": 0,
+            "phase_remaining_ms": 0,
+            "phase_penalties": 0,
+        }
+
+    previous_phase_events = [event for event in events if event.action_type in PHASES]
+    phase_started_at_ms = (
+        int(_event_metadata(previous_phase_events[-1]).get("elapsed_ms", 0))
+        if previous_phase_events
+        else 0
+    )
+    elapsed_ms = max(0, min(_elapsed_ms(run), settings.max_time_ms) - phase_started_at_ms)
+    interval_ms = settings.phase_time_limit_seconds * 1000
+    elapsed_in_interval = elapsed_ms % interval_ms
+    phase_penalties = sum(
+        1
+        for event in events
+        if event.action_type == "phase_time_penalty"
+        and _event_metadata(event).get("phase") == active_phase
+    )
+    return {
+        "active_phase": active_phase,
+        "phase_elapsed_ms": elapsed_in_interval,
+        "phase_remaining_ms": interval_ms - elapsed_in_interval,
+        "phase_penalties": phase_penalties,
+    }
+
+
+def _apply_phase_time_penalties(db: Session, run: SDLRun, settings: SDLSettings) -> list[dict]:
+    """Persist one penalty per expired 90-second interval while the current phase remains incomplete.
+
+    A unique marker row makes interval processing idempotent even when the projector
+    and jury phone poll /state at nearly the same time.
+    """
+    if run.status != "running":
+        return []
+
+    events = (
+        db.query(SDLScoreEvent)
+        .filter(SDLScoreEvent.run_id == run.id)
+        .order_by(SDLScoreEvent.id.asc())
+        .all()
+    )
+    clock = _active_phase_state(run, events, settings)
+    active_phase = clock["active_phase"]
+    if active_phase is None:
+        return []
+
+    previous_phase_events = [event for event in events if event.action_type in PHASES]
+    phase_started_at_ms = (
+        int(_event_metadata(previous_phase_events[-1]).get("elapsed_ms", 0))
+        if previous_phase_events
+        else 0
+    )
+    elapsed_ms = max(0, min(_elapsed_ms(run), settings.max_time_ms) - phase_started_at_ms)
+    interval_ms = settings.phase_time_limit_seconds * 1000
+    intervals_due = elapsed_ms // interval_ms
+    if intervals_due <= 0:
+        return []
+
+    recorded = {
+        int(_event_metadata(event).get("interval_index", 1))
+        for event in events
+        if event.action_type == "phase_time_penalty"
+        and _event_metadata(event).get("phase") == active_phase
+    }
+    created: list[dict] = []
+    for interval_index in range(1, intervals_due + 1):
+        if interval_index in recorded:
+            continue
+
+        marker = SDLPhasePenaltyMarker(
+            run_id=run.id,
+            phase_key=active_phase,
+            interval_index=interval_index,
+        )
+        event = SDLScoreEvent(
+            run_id=run.id,
+            action_type="phase_time_penalty",
+            label=f"Time penalty — {PHASE_LABELS[active_phase]}",
+            points_delta=-abs(settings.phase_time_penalty_points),
+            metadata_json=json.dumps({
+                "phase": active_phase,
+                "interval_index": interval_index,
+                "elapsed_ms": phase_started_at_ms + interval_index * interval_ms,
+                "limit_ms": interval_ms,
+            }),
+            source="system",
+        )
+        db.add(marker)
+        db.add(event)
+        try:
+            db.commit()
+            db.refresh(event)
+            created.append(_event_payload(event))
+        except IntegrityError:
+            # Another concurrent poll already recorded this exact phase interval.
+            db.rollback()
+            run = db.query(SDLRun).filter(SDLRun.id == run.id).first()
+    return created
+
+
 def _run_payload(db: Session, run: SDLRun, settings: SDLSettings) -> dict:
     events = (
         db.query(SDLScoreEvent)
@@ -115,6 +224,7 @@ def _run_payload(db: Session, run: SDLRun, settings: SDLSettings) -> dict:
             phase_times[event.action_type] = _event_metadata(event).get("duration_ms", 0)
 
     elapsed = min(_elapsed_ms(run), settings.max_time_ms)
+    phase_clock = _active_phase_state(run, events, settings)
     return {
         "id": run.id,
         "team_id": run.team_id,
@@ -126,6 +236,7 @@ def _run_payload(db: Session, run: SDLRun, settings: SDLSettings) -> dict:
         "score": score_total(events),
         "completed_phases": completed,
         "phase_times_ms": phase_times,
+        **phase_clock,
         "obstacle_done": any(event.action_type == "obstacle" for event in events),
         "events": [_event_payload(event) for event in events],
         "started_at": run.started_at.isoformat() if run.started_at else None,
@@ -153,6 +264,13 @@ async def get_state(db: Session = Depends(get_db)):
     settings = _settings(db)
     state = _state(db)
     active_run = db.query(SDLRun).filter(SDLRun.id == state.active_run_id).first() if state.active_run_id else None
+    phase_penalties = _apply_phase_time_penalties(db, active_run, settings) if active_run else []
+    if phase_penalties and active_run:
+        await manager.broadcast(_broadcast_state_event(
+            "sdl_phase_time_penalty",
+            run_id=active_run.id,
+            penalties=phase_penalties,
+        ))
     expired = _expire_if_needed(db, active_run, settings)
     if expired:
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=active_run.id))
@@ -318,6 +436,12 @@ async def pause_run(run_id: int, db: Session = Depends(get_db)):
     run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
     if run is None:
         raise HTTPException(404, "Run not found")
+    phase_penalties = _apply_phase_time_penalties(db, run, settings)
+    if phase_penalties:
+        await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
+    phase_penalties = _apply_phase_time_penalties(db, run, settings)
+    if phase_penalties:
+        await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
     if _expire_if_needed(db, run, settings):
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=run.id))
         raise HTTPException(409, "The 10-minute maximum has been reached.")
@@ -356,6 +480,9 @@ async def finish_run(run_id: int, db: Session = Depends(get_db)):
     run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
     if run is None:
         raise HTTPException(404, "Run not found")
+    phase_penalties = _apply_phase_time_penalties(db, run, settings)
+    if phase_penalties:
+        await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
     if _expire_if_needed(db, run, settings):
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=run.id))
         raise HTTPException(409, "The 10-minute maximum has been reached.")
@@ -411,20 +538,6 @@ async def add_score_action(run_id: int, body: ScoreActionBody, db: Session = Dep
             metadata_json=json.dumps({"elapsed_ms": now_elapsed, "duration_ms": duration_ms}),
             source=body.source,
         ))
-        penalty = phase_time_penalty(duration_ms, settings.phase_time_limit_seconds, settings.phase_time_penalty_points)
-        if penalty:
-            db.add(SDLScoreEvent(
-                run_id=run.id,
-                action_type="phase_time_penalty",
-                label=f"Time penalty — {phase_label}",
-                points_delta=penalty,
-                metadata_json=json.dumps({
-                    "phase": body.action_type,
-                    "duration_ms": duration_ms,
-                    "limit_ms": settings.phase_time_limit_seconds * 1000,
-                }),
-                source=body.source,
-            ))
     elif body.action_type == "obstacle":
         if "obstacle" in existing_types:
             raise HTTPException(409, "The obstacle reward has already been recorded.")

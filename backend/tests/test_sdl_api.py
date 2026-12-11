@@ -205,3 +205,60 @@ def test_skip_waiting_team_preserves_queue_entry_and_excludes_it_from_start(app_
     state = client.get("/api/sdl/state").json()
     skipped_entry = next(entry for entry in state["queue"] if entry["id"] == draw_one["id"])
     assert skipped_entry["status"] == "skipped"
+
+
+def test_phase_timer_repeats_penalty_until_phase_is_validated_and_resets_next_phase(app_client):
+    client, session_factory = app_client
+    client.post("/api/sdl/teams", json={"name": "PhaseClockBot"})
+    client.post("/api/sdl/queue/draw")
+    run_id = client.post("/api/sdl/runs/start-next").json()["id"]
+
+    # First 90-second interval expires while Phase A is still incomplete.
+    with session_factory() as db:
+        run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
+        run.started_at = datetime.utcnow() - timedelta(seconds=95)
+        db.commit()
+
+    first_expiry = client.get("/api/sdl/state").json()["active_run"]
+    assert first_expiry["active_phase"] == "phase_a"
+    assert first_expiry["score"] == -30
+    assert first_expiry["phase_penalties"] == 1
+    assert 0 < first_expiry["phase_remaining_ms"] <= 90_000
+
+    # A second 90-second interval expires; the same phase is still active.
+    with session_factory() as db:
+        run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
+        run.started_at = datetime.utcnow() - timedelta(seconds=185)
+        db.commit()
+
+    second_expiry = client.get("/api/sdl/state").json()["active_run"]
+    assert second_expiry["active_phase"] == "phase_a"
+    assert second_expiry["score"] == -60
+    assert second_expiry["phase_penalties"] == 2
+    phase_a_penalties = [
+        event for event in second_expiry["events"]
+        if event["action_type"] == "phase_time_penalty"
+        and event["metadata"].get("phase") == "phase_a"
+    ]
+    assert [event["metadata"]["interval_index"] for event in phase_a_penalties] == [1, 2]
+
+    # Completing A starts a fresh 90-second clock for B.
+    validated = client.post(
+        f"/api/sdl/runs/{run_id}/actions",
+        json={"action_type": "phase_a"},
+    )
+    assert validated.status_code == 200
+    assert validated.json()["active_phase"] == "phase_b"
+    assert validated.json()["phase_elapsed_ms"] < 1000
+    assert validated.json()["score"] == 40
+
+    # B also receives its own first penalty after its own 90 seconds.
+    with session_factory() as db:
+        run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
+        run.started_at = datetime.utcnow() - timedelta(seconds=280)
+        db.commit()
+
+    phase_b_expiry = client.get("/api/sdl/state").json()["active_run"]
+    assert phase_b_expiry["active_phase"] == "phase_b"
+    assert phase_b_expiry["score"] == 10
+    assert phase_b_expiry["phase_penalties"] == 1

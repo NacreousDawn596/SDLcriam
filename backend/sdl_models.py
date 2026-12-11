@@ -60,3 +60,12 @@ class SDLState(Base):
     id = Column(Integer, primary_key=True, default=1)
     active_run_id = Column(Integer, ForeignKey("sdl_runs.id"), nullable=True)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class SDLPhasePenaltyMarker(Base):
+    __tablename__ = "sdl_phase_penalty_markers"
+
+    run_id = Column(Integer, ForeignKey("sdl_runs.id"), primary_key=True)
+    phase_key = Column(String(20), primary_key=True)
+    interval_index = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

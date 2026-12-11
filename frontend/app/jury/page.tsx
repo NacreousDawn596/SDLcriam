@@ -26,6 +26,10 @@ export default function JuryPage() {
   const nextPhase = PHASES.findIndex((phase) => !run?.completed_phases.includes(phase.key));
   const actionEnabled = !!run && run.status === "running" && !busy;
   const currentTeam = state?.teams.find((team) => team.id === run?.team_id);
+  const phaseLimitMs = (state?.settings.phase_time_limit_seconds ?? 90) * 1000;
+  const phaseElapsed = useTimer(run?.phase_elapsed_ms ?? 0, run?.status === "running" && !!run?.active_phase);
+  const phaseRemaining = phaseLimitMs - (phaseElapsed % phaseLimitMs);
+  const activePhaseLabel = run?.active_phase ? run.active_phase.replace("phase_", "PHASE ").toUpperCase() : "ALL PHASES DONE";
   const finished = run?.status === "completed" || run?.status === "time_limit";
 
   async function perform(action: "start" | "pause" | "resume" | "finish" | "next") {
@@ -103,6 +107,15 @@ export default function JuryPage() {
               <p className="mt-1 font-display text-4xl font-black leading-none tabular-nums text-violet-100 sm:text-5xl">{run?.score ?? 0}<span className="ml-1 text-xs font-bold text-violet-200/70">PTS</span></p>
             </div>
           </div>
+          {run?.active_phase && (
+            <div className="jury-phase-clock mt-3 flex items-center justify-between gap-3 rounded-xl border border-violet-300/25 bg-violet-500/[0.08] px-4 py-3">
+              <div>
+                <p className="font-mono text-[8px] font-bold tracking-[0.18em] text-violet-200/70">{activePhaseLabel}</p>
+                <p className="mt-1 text-[10px] text-zinc-400">{run.phase_penalties ? "−" + run.phase_penalties * (state?.settings.phase_time_penalty_points ?? 30) + " PTS TIME PENALTIES" : "90 SECOND PHASE LIMIT"}</p>
+              </div>
+              <p className={"font-display text-3xl font-black tabular-nums " + (phaseRemaining <= 10000 ? "text-rose-300" : "text-violet-100")}>{formatSDLTime(phaseRemaining)}</p>
+            </div>
+          )}
           <div className="jury-run-controls mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {run?.status === "running" && (
               <>

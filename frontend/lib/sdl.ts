@@ -41,6 +41,10 @@ export interface SDLRun {
   score: number;
   completed_phases: string[];
   phase_times_ms: Record<string, number>;
+  active_phase: string | null;
+  phase_elapsed_ms: number;
+  phase_remaining_ms: number;
+  phase_penalties: number;
   obstacle_done: boolean;
   events: SDLScoreEvent[];
   started_at: string | null;

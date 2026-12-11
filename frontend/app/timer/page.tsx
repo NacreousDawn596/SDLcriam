@@ -18,6 +18,10 @@ export default function ProjectorPage() {
   const waiting = useMemo(() => state?.queue.filter((entry) => entry.status === "waiting") ?? [], [state?.queue]);
   const latest = state?.recent_runs.find((entry) => entry.id !== run?.id) ?? (!run ? state?.recent_runs[0] : null);
   const progress = run ? Math.min(100, (elapsed / run.max_time_ms) * 100) : 0;
+  const phaseLimitMs = (state?.settings.phase_time_limit_seconds ?? 90) * 1000;
+  const phaseElapsed = useTimer(run?.phase_elapsed_ms ?? 0, run?.status === "running" && !!run?.active_phase);
+  const phaseRemaining = phaseLimitMs - (phaseElapsed % phaseLimitMs);
+  const activePhaseLabel = run?.active_phase ? run.active_phase.replace("phase_", "PHASE ").toUpperCase() : "PHASES COMPLETE";
   const finished = run?.status === "completed" || run?.status === "time_limit";
 
   async function perform(action: "start" | "pause" | "resume" | "finish" | "next") {
@@ -84,6 +88,12 @@ export default function ProjectorPage() {
                 <p className="projector-eyebrow">TIME</p>
                 <p className={"projector-time " + (run?.status === "running" ? "text-white" : "text-zinc-400")}>{formatSDLTime(run ? elapsed : 0)}</p>
                 <p className="projector-remaining">{formatSDLTime(run ? remaining : state?.settings.max_time_ms ?? 600000)} LEFT</p>
+                {run?.active_phase && (
+                  <div className="projector-phase-clock mt-3 rounded-xl border border-violet-300/25 bg-violet-500/[0.09] px-4 py-2.5">
+                    <p className="font-mono text-[8px] font-bold tracking-[0.18em] text-violet-200/75">{activePhaseLabel}</p>
+                    <p className={"mt-0.5 font-display text-2xl font-black tabular-nums " + (phaseRemaining <= 10000 ? "text-rose-300" : "text-violet-100")}>{formatSDLTime(phaseRemaining)}</p>
+                  </div>
+                )}
               </div>
               <div className="projector-score">
                 <p className="projector-eyebrow">TEAM SCORE</p>

@@ -155,6 +155,7 @@ export default function QueuePage() {
         </Link>
         <div className="flex shrink-0 items-center gap-2">
           <span className="hidden font-mono text-[9px] tracking-[0.16em] text-zinc-500 sm:inline">SUİVEUR DE LIGNE</span>
+          <Link href="/leaderboard" className="rounded-lg border border-sky-300/25 bg-sky-300/[0.06] px-3 py-2 font-mono text-[9px] font-bold tracking-widest text-sky-100">LEADERBOARD ↗</Link>
           <Link href="/timer" className="rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 py-2 font-mono text-[9px] font-bold tracking-widest text-violet-200">LIVE BOARD ↗</Link>
         </div>
       </header>

@@ -5,6 +5,7 @@ const destinations = [
   { href: "/timer", number: "01", title: "PROJECTOR", description: "Live team, timer and score.", action: "OPEN BOARD" },
   { href: "/roulette", number: "02", title: "QUEUE & DRAW", description: "Add teams and randomize the running order.", action: "OPEN WHEEL" },
   { href: "/jury", number: "03", title: "JURY", description: "Validate phases and control each run.", action: "OPEN JURY" },
+  { href: "/leaderboard", number: "04", title: "LEADERBOARD", description: "Competition standings and team results.", action: "VIEW RANKING" },
 ];
 
 export default function Home() {

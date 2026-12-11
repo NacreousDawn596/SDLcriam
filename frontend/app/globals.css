@@ -4,12 +4,15 @@
 
 :root {
   color-scheme: dark;
-  --background: #09090b;
-  --surface: #111114;
-  --surface-raised: #18181b;
-  --border: rgba(255, 255, 255, 0.09);
-  --purple: #8b5cf6;
-  --purple-bright: #a78bfa;
+  --background: #071426;
+  --surface: #0b1c33;
+  --surface-raised: #102744;
+  --border: rgba(148, 183, 220, 0.13);
+  --navy: #0a1b31;
+  --navy-light: #15385c;
+  --blue: #4b9bd8;
+  --purple: #8b78ef;
+  --purple-bright: #b2a7ff;
 }
 
 * { box-sizing: border-box; }
@@ -27,15 +30,15 @@ body::before {
   z-index: 0;
   opacity: 0.16;
   background-image:
-    linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+    linear-gradient(rgba(117,166,211,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(117,166,211,0.035) 1px, transparent 1px);
   background-size: 42px 42px;
 }
 
 main { position: relative; z-index: 1; }
 .panel {
   border: 1px solid var(--border);
-  background: linear-gradient(145deg, rgba(24,24,27,0.96), rgba(15,15,18,0.96));
+  background: linear-gradient(145deg, rgba(16,39,68,0.96), rgba(8,24,44,0.98));
   box-shadow: 0 22px 70px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.025);
 }
 .font-display { font-family: "Space Grotesk", "DM Sans", sans-serif; }
@@ -694,3 +697,29 @@ main { position: relative; z-index: 1; }
   .projector-phase-clock { margin-top: 6px; padding: 6px 12px; }
   .projector-phase-clock p:last-child { font-size: 1.15rem; }
 }
+
+
+/* Navy-forward leaderboard */
+.leaderboard-screen {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(52,119,178,.18), transparent 34rem),
+    radial-gradient(ellipse at 5% 45%, rgba(116,91,210,.10), transparent 30rem);
+}
+.leaderboard-hero {
+  background: linear-gradient(135deg, rgba(17,48,81,.96), rgba(9,27,49,.98) 62%, rgba(31,35,75,.94));
+  border: 1px solid rgba(135,184,225,.2);
+  box-shadow: 0 28px 90px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.leaderboard-row {
+  border: 1px solid rgba(148,183,220,.10);
+  background: linear-gradient(100deg, rgba(18,43,70,.74), rgba(10,27,48,.72));
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+.leaderboard-row:hover { transform: translateY(-1px); border-color: rgba(111,174,225,.28); background: rgba(23,54,87,.84); }
+.leaderboard-row.is-first {
+  border-color: rgba(242,198,105,.34);
+  background: linear-gradient(100deg, rgba(89,72,48,.28), rgba(13,35,58,.92) 48%);
+}
+.leaderboard-medal { background: linear-gradient(145deg, #f3d48b, #b88a3d); color: #172338; }
+.leaderboard-stat { background: rgba(6,19,35,.58); border: 1px solid rgba(148,183,220,.12); }

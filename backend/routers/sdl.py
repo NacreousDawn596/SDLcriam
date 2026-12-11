@@ -584,3 +584,51 @@ async def update_settings(body: SettingsUpdateBody, db: Session = Depends(get_db
     payload = _settings_payload(settings)
     await manager.broadcast(_broadcast_state_event("sdl_settings_updated", settings=payload))
     return payload
+
+
+@router.get("/leaderboard")
+async def get_leaderboard(db: Session = Depends(get_db)):
+    """Return all registered teams ordered by their best recorded competition result."""
+    settings = _settings(db)
+    teams = db.query(Team).order_by(Team.id.asc()).all()
+    runs = db.query(SDLRun).order_by(SDLRun.id.desc()).all()
+    latest_by_team: dict[int, SDLRun] = {}
+    for run in runs:
+        latest_by_team.setdefault(run.team_id, run)
+
+    rows = []
+    for team in teams:
+        run = latest_by_team.get(team.id)
+        if run is None:
+            rows.append({
+                "team_id": team.id,
+                "team_name": team.name,
+                "run_id": None,
+                "score": 0,
+                "status": "not_started",
+                "elapsed_ms": 0,
+                "completed_phases": [],
+                "obstacle_done": False,
+            })
+            continue
+        payload = _run_payload(db, run, settings)
+        rows.append({
+            "team_id": team.id,
+            "team_name": team.name,
+            "run_id": run.id,
+            "score": payload["score"],
+            "status": run.status,
+            "elapsed_ms": payload["elapsed_ms"],
+            "completed_phases": payload["completed_phases"],
+            "obstacle_done": payload["obstacle_done"],
+        })
+
+    rows.sort(key=lambda row: (
+        -row["score"],
+        -len(row["completed_phases"]),
+        row["elapsed_ms"] if row["run_id"] is not None else settings.max_time_ms + 1,
+        row["team_name"].casefold(),
+    ))
+    for rank, row in enumerate(rows, start=1):
+        row["rank"] = rank
+    return rows

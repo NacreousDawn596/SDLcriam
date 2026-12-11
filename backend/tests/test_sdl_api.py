@@ -284,3 +284,23 @@ def test_phase_timer_penalizes_once_then_stays_at_zero_until_next_phase(app_clie
         and event["metadata"].get("phase") == "phase_b"
     ]
     assert len(phase_b_penalties) == 1
+
+
+
+def test_leaderboard_ranks_all_registered_teams_and_includes_unstarted(app_client):
+    client, _session_factory = app_client
+    client.post("/api/sdl/teams", json={"name": "Blue Comets"})
+    client.post("/api/sdl/teams", json={"name": "Navy Rockets"})
+    client.post("/api/sdl/queue/draw")
+    run = client.post("/api/sdl/runs/start-next").json()
+
+    response = client.get("/api/sdl/leaderboard")
+    assert response.status_code == 200
+    entries = response.json()
+    assert len(entries) == 2
+    assert entries[0]["rank"] == 1
+    assert entries[0]["team_id"] == run["team_id"]
+    assert entries[0]["score"] == 0
+    assert entries[0]["status"] == "running"
+    assert entries[1]["rank"] == 2
+    assert entries[1]["status"] == "not_started"

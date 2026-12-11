@@ -60,6 +60,18 @@ export interface SDLSettings {
   intervention_penalty_points: number;
 }
 
+export interface SDLLeaderboardEntry {
+  rank: number;
+  team_id: number;
+  team_name: string;
+  run_id: number | null;
+  score: number;
+  status: "not_started" | "running" | "paused" | "completed" | "time_limit";
+  elapsed_ms: number;
+  completed_phases: string[];
+  obstacle_done: boolean;
+}
+
 export interface SDLState {
   teams: SDLTeam[];
   queue: SDLQueueEntry[];
@@ -95,6 +107,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const sdlApi = {
   getState: () => request<SDLState>("/state"),
+  getLeaderboard: () => request<SDLLeaderboardEntry[]>("/leaderboard"),
   addTeam: (name: string) =>
     request<SDLTeam>("/teams", { method: "POST", body: JSON.stringify({ name }) }),
   drawNext: () => request<SDLQueueEntry>("/queue/draw", { method: "POST" }),

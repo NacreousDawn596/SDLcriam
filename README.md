@@ -1,287 +1,141 @@
-# ARB — Tournament Control System
+# SDL — Suiveur de Ligne
 
-> Elite robotics/mechanical competition management platform.  
-> Full-stack · Next.js 15 · FastAPI · SQLite · WebSockets · Real-time
+Real-time control system for a line-following robot competition. The former tournament-bracket interface has been replaced by a **single-runner queue**: one robot runs at a time, the draw wheel establishes the queue order, and the jury records phase rewards and penalties from phones.
 
----
+## Competition rules
 
-## Stack
+| Rule | Default |
+|---|---:|
+| Phase A | +100 pts |
+| Phase B | +100 pts |
+| Phase C | +100 pts |
+| Phase D | +100 pts |
+| Phase E | +100 pts |
+| Obstacle reward | +50 pts |
+| Intervention | −5 pts (configurable) |
+| Phase time target | 90 seconds |
+| Penalty when a phase exceeds its target | −30 pts |
+| Maximum attempt duration | 10 minutes |
 
-| Layer     | Tech                                        |
-|-----------|---------------------------------------------|
-| Frontend  | Next.js 15 (App Router), TypeScript, Tailwind CSS, Framer Motion |
-| Backend   | FastAPI, SQLAlchemy ORM, SQLite3            |
-| Real-time | WebSocket (native FastAPI)                  |
-| State     | Zustand (client), SQLite (server, source of truth) |
+The spreadsheet labels the per-phase time row “lw9t” and lists 90 for each phase, alongside a “pénalité temps” of −30 points. This implementation interprets that as a 90-second target for each phase and applies the −30-point deduction when that phase takes longer than 90 seconds. The deduction is recorded as its own score event.
 
----
+The scoring defaults total **550 points before penalties**: 5 × 100 points for the phases, plus 50 points for the obstacle.
 
-## Pages
+The 10-minute limit is enforced by the backend whenever it processes the active-run state or an action. The projector and jury screens refresh state continuously, so a run is closed at the limit even if the browser timer is not the source of truth.
 
-| Route      | Purpose                        | Optimized for       |
-|------------|--------------------------------|---------------------|
-| `/`        | Navigation hub                 | Any screen          |
-| `/bracket` | 16-team elimination tree       | Large projector     |
-| `/timer`   | Match chrono + team controls   | Large projector     |
-| `/jury`    | Penalty + chrono actions       | Mobile phone        |
+## Screens
 
----
+| Route | Purpose | Intended device |
+|---|---|---|
+| `/` | Navigation hub | Any |
+| `/roulette` | Add teams and spin the draw wheel to append queue positions | Operator laptop |
+| `/timer` | Large live runner, chronometer, score, queue and event display | Projector |
+| `/jury` | Five phase buttons, obstacle reward and intervention penalty | Jury phones |
+| `/bracket` | Redirects to the SDL queue screen | Legacy shortcut |
 
-## Quick Start (Local)
+### Queue rules
+
+- Team names remain in the existing `teams` table.
+- Add new teams at any time from Queue & Draw.
+- Each spin randomly selects one team that has not already been assigned.
+- The selected team is appended to the end of the queue; earlier positions never move.
+- New teams added after earlier draws remain eligible for later queue positions.
+- The next runner is always the first waiting queue entry.
+
+### Jury actions
+
+- Phase buttons are validated in order: A → B → C → D → E.
+- A phase can only be validated once per run.
+- Each phase grants the configured phase points.
+- When a phase takes longer than the 90-second phase target, the backend records a separate time-penalty event.
+- The obstacle reward can be recorded once per run.
+- Interventions can be recorded repeatedly; the deduction is configurable from Queue & Draw.
+- Jury actions are accepted only while the chronometer is running.
+
+## Architecture
+
+- **Frontend:** Next.js 15 App Router, React, TypeScript, Tailwind CSS.
+- **Backend:** FastAPI, SQLAlchemy, SQLite.
+- **Live updates:** WebSocket broadcasts plus state refresh for recovery.
+- **Persistence:** Queue order, active run, timer state, settings and score events are persisted in SQLite.
+- **Timer:** Server timestamps and accumulated elapsed time prevent client clock drift. Pausing and resuming retains elapsed time.
+
+The original team records are reused. SDL data is stored in separate `sdl_*` tables, keeping the previous bracket data model isolated from the new single-runner workflow.
+
+## Local development
 
 ### 1. Backend
 
 ```bash
 cd backend
-
-# Create virtual environment (recommended)
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# Install dependencies
+source .venv/bin/activate
 pip install -r requirements.txt
 
-# Seed the database with 16 teams + bracket
+# Optional: seeds 16 placeholder team records and resets competition data.
 python seed.py
 
-# Start the API server
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-API available at: http://localhost:8000  
-Swagger docs at: http://localhost:8000/docs
-
----
+API docs: http://localhost:8000/docs
 
 ### 2. Frontend
 
 ```bash
 cd frontend
-
-# Copy env file
 cp .env.local.example .env.local
-# Edit .env.local if your backend is not on localhost:8000
-
-# Install dependencies
-npm install
-
-# Start dev server
+npm ci
 npm run dev
 ```
 
-App available at: http://localhost:3000
+Set `NEXT_PUBLIC_API_URL` in `.env.local` when the backend is not available at `http://localhost:8000`.
 
----
+Frontend: http://localhost:3000
 
-## Quick Start (Docker)
+### 3. Docker
 
 ```bash
-# From the project root
 docker-compose up --build
-
-# Seed teams on first run
-docker-compose exec backend python seed.py
 ```
 
-## Deploy (Fly.io)
+### 4. Fly.io
 
-Fly deployment files live at the project root:
+The two-app Fly.io deployment files remain at the repository root. Follow [FLY.md](./FLY.md) for deployment configuration and persistent SQLite storage.
 
-- `fly.backend.toml`
-- `fly.frontend.toml`
-- `Dockerfile.fly.backend`
-- `Dockerfile.fly.frontend`
+## API — SDL
 
-See [FLY.md](./FLY.md) for the full two-app deployment flow.
+Base path: `/api/sdl`
 
----
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/state` | Teams, queue, active run, recent results and scoring settings |
+| POST | `/teams` | Append a team name |
+| PATCH | `/teams/{team_id}` | Rename a team |
+| POST | `/queue/draw` | Randomly draw and append the next queue entry |
+| POST | `/runs/start-next` | Start the first waiting team |
+| POST | `/runs/{id}/pause` | Pause the chronometer |
+| POST | `/runs/{id}/resume` | Resume the chronometer |
+| POST | `/runs/{id}/finish` | Finish the current run |
+| POST | `/runs/{id}/actions` | Record a phase, obstacle or intervention |
+| PUT | `/settings` | Configure scoring values, including intervention penalty |
 
-## Project Structure
+The WebSocket endpoint is `/ws`. SDL event types include `sdl_queue_updated`, `sdl_run_started`, `sdl_run_paused`, `sdl_run_resumed`, `sdl_run_time_limit`, `sdl_run_finished` and `sdl_score_updated`.
 
-```
-tournament/
-├── backend/
-│   ├── main.py                  # FastAPI entry point, CORS, routes
-│   ├── database.py              # SQLAlchemy engine + session
-│   ├── models.py                # ORM models (Team, Match, Timer, …)
-│   ├── schemas.py               # Pydantic request/response schemas
-│   ├── seed.py                  # Seeds 16 teams + full bracket
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   ├── routers/
-│   │   ├── teams.py             # CRUD for teams
-│   │   ├── bracket.py           # Bracket, winner selection, active match
-│   │   ├── matches.py           # Match read endpoints
-│   │   ├── timer.py             # Start / Stop / Reset chrono
-│   │   ├── events.py            # Penalties + recorded times
-│   │   ├── logs.py              # Audit log queries
-│   │   └── state.py             # Full state restore, reset, init
-│   └── services/
-│       ├── bracket_service.py   # Bracket seeding, winner propagation
-│       ├── timer_service.py     # Timer arithmetic (no drift)
-│       ├── audit.py             # Centralized audit log writer
-│       └── websocket_manager.py # WS connection pool + broadcast
-│
-└── frontend/
-    ├── app/
-    │   ├── layout.tsx            # Root layout, Google Fonts
-    │   ├── globals.css           # Tailwind base + custom design tokens
-    │   ├── page.tsx              # Home / nav hub
-    │   ├── bracket/page.tsx      # Full 16-team bracket
-    │   ├── timer/page.tsx        # Match chrono interface
-    │   └── jury/page.tsx         # Mobile jury panel
-    ├── hooks/
-    │   ├── useWebSocket.ts       # Auto-reconnecting WS hook
-    │   └── useTimer.ts           # Live elapsed-time hook (50ms tick)
-    ├── lib/
-    │   ├── api.ts                # Typed REST client
-    │   └── store.ts              # Zustand tournament state store
-    ├── types/index.ts            # Full TypeScript interfaces
-    ├── tailwind.config.js        # Custom color palette + fonts
-    └── .env.local.example        # Environment template
-```
+## CI
 
----
+GitHub Actions runs on every push to `master` and every pull request targeting `master`.
 
-## API Reference
+- Ruff checks the new SDL backend and tests.
+- Python compiles all backend modules.
+- API integration tests verify queue draw, phase order, one-time obstacle scoring, configurable intervention deductions, phase time penalties and the 10-minute cutoff.
+- TypeScript runs with `tsc --noEmit`.
+- Next.js builds a production frontend.
 
-### State
-| Method | Path                  | Description                        |
-|--------|-----------------------|------------------------------------|
-| GET    | `/api/state/current`  | Full tournament state (restore)    |
-| POST   | `/api/state/init`     | Initialize bracket (idempotent)    |
-| POST   | `/api/state/reset`    | Hard reset (keeps teams)           |
+## Design
 
-### Teams
-| Method | Path                  | Description         |
-|--------|-----------------------|---------------------|
-| GET    | `/api/teams/`         | List all teams      |
-| POST   | `/api/teams/`         | Create team         |
-| PUT    | `/api/teams/{id}`     | Update team name    |
-
-### Bracket
-| Method | Path                        | Description                       |
-|--------|-----------------------------|-----------------------------------|
-| GET    | `/api/bracket/`             | Full bracket (all 15 matches)     |
-| PUT    | `/api/bracket/match`        | Assign team to match slot         |
-| POST   | `/api/bracket/winner`       | Select winner, propagate          |
-| POST   | `/api/bracket/active/{id}`  | Set match as active/live          |
-
-### Timer
-| Method | Path                          | Description              |
-|--------|-------------------------------|--------------------------|
-| GET    | `/api/timer/{match_id}`       | Timer state + elapsed    |
-| POST   | `/api/timer/{match_id}/start` | Start (no-op if running) |
-| POST   | `/api/timer/{match_id}/stop`  | Stop, persist elapsed    |
-| POST   | `/api/timer/{match_id}/reset` | Reset to 0               |
-
-### Events
-| Method | Path                                  | Description                 |
-|--------|---------------------------------------|-----------------------------|
-| POST   | `/api/events/penalties`               | Add penalty event           |
-| GET    | `/api/events/penalties/{match_id}`    | All penalties for match     |
-| GET    | `/api/events/penalties/{match_id}/counts` | Totals per team         |
-| POST   | `/api/events/records`                 | Record current timer value  |
-| GET    | `/api/events/records/{match_id}`      | All records for match       |
-
-### WebSocket
-```
-ws://localhost:8000/ws
-```
-
-**Messages broadcast by server:**
-```
-bracket_updated         { match_id, round, slot_index }
-winner_selected         { match_id, winner_id, next_match_id }
-active_match_changed    { match_id, round }
-timer_started           { match_id, accumulated_elapsed_ms, started_at }
-timer_stopped           { match_id, accumulated_elapsed_ms }
-timer_reset             { match_id }
-penalty_added           { match_id, team_id, total_penalties, source }
-time_recorded           { match_id, team_id, elapsed_ms, record_id, label, source }
-tournament_reset        {}
-bracket_initialized     {}
-```
-
-**Client → server:** send `"ping"`, server replies `{"type":"pong"}`
-
----
-
-## Bracket Structure
-
-```
-LEFT SIDE                           CENTER     RIGHT SIDE
-─────────────────────────────────────────────────────────
-R16[0]─┐                                         ┌─R16[4]
-R16[1]─┤QF[0]─┐                           ┌─QF[2]├─R16[5]
-R16[2]─┤      ├─SF[0]─┐         ┌─SF[1]──┤      ├─R16[6]
-R16[3]─┘QF[1]─┘       └──FINAL──┘        └─QF[3]└─R16[7]
-                                                    ···
-```
-
-- 15 matches total (8 + 4 + 2 + 1)
-- Winner auto-propagates to next match via `next_match_id` + `next_match_slot`
-- Full state recoverable from SQLite at any time
-
----
-
-## Data Persistence & Recovery
-
-Every meaningful action writes to SQLite **before** broadcasting.  
-On restart, `GET /api/state/current` returns complete tournament state:
-- All 16 teams
-- All 15 matches with winners
-- Active match ID
-- Timer state (accumulated elapsed + whether it was running)
-- Per-team penalty counts
-- Recorded timestamps per team per match
-
-The frontend calls this endpoint on mount and hydrates from it.
-
----
-
-## Design System
-
-```
-Background:   #08080f  (void black)
-Panel:        #0e0e1a  (dark glass)
-Border:       #1e1e30
-Purple mid:   #7c4ff5
-Purple vivid: #9d6fff
-Accent green: #00ff9d  (timer running)
-Accent red:   #ff3a5c  (penalties)
-
-Fonts:
-  Display:  Orbitron (bold, futuristic)
-  Mono:     JetBrains Mono (data, labels)
-  Body:     DM Sans (readable prose)
-```
-
----
-
-## Customising Teams
-
-Edit `backend/seed.py`:
-```python
-TEAMS = [
-    ("YOUR_TEAM_1", 1),
-    ("YOUR_TEAM_2", 2),
-    # ... 16 entries total
-]
-```
-Then run `python seed.py` (this resets all match data).
-
----
-
-## Production Notes
-
-- Timer drift: The backend stores `started_at` UTC timestamp + `accumulated_elapsed_ms`. Even if the server restarts, elapsed time is accurate.
-- WebSocket reconnects automatically every 2s on disconnect.
-- All UI actions are optimistic but always confirmed by WS broadcast.
-- SQLite WAL mode is not explicitly set — for high-concurrency add `PRAGMA journal_mode=WAL` to `database.py`.
-
----
+The interface uses a black/charcoal base, grey-white typography and purple as the primary accent. The projector board uses oversized timer and runner typography; the jury page uses large touch targets and a narrow mobile layout.
 
 ## License
 
-MIT — use freely for competitions, hackathons, or events.
+MIT

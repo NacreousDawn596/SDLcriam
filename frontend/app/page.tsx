@@ -1,83 +1,73 @@
-"use client";
 import Link from "next/link";
 
-const NAV_ITEMS = [
-  {
-    href: "/roulette",
-    label: "ROULETTE",
-    sub: "Random Team Draw",
-    icon: "{ }",
-    desc: "Spin through all registered teams, place them into the bracket, and unlock the tournament when the 16th slot is filled",
-  },
-  {
-    href: "/bracket",
-    label: "BRACKET",
-    sub: "Tournament Tree",
-    icon: "[ ]",
-    desc: "Full elimination bracket with team management and winner progression",
-  },
+const destinations = [
   {
     href: "/timer",
-    label: "MATCH CONTROL",
-    sub: "Live Duel Interface",
-    icon: "( )",
-    desc: "Live chrono with hit-the-wall (+2s), intervention (+5s), and elimination tracking",
+    number: "01",
+    title: "PROJECTOR",
+    description: "Live runner, chronometer, score, phases and queue — designed for the big screen.",
+    action: "OPEN LIVE BOARD",
+  },
+  {
+    href: "/roulette",
+    number: "02",
+    title: "QUEUE & DRAW",
+    description: "Add teams, spin the wheel and build the running order one draw at a time.",
+    action: "MANAGE QUEUE",
   },
   {
     href: "/jury",
-    label: "JURY",
-    sub: "Mobile Control Panel",
-    icon: "<>",
-    desc: "Phone-ready controls for wall hits, interventions, time records, and eliminations",
+    number: "03",
+    title: "JURY PHONE",
+    description: "A touch-first control panel for the five phases, obstacle reward and interventions.",
+    action: "OPEN JURY PANEL",
   },
 ];
 
 export default function Home() {
   return (
-    <main className="relative min-h-screen grid-bg flex flex-col items-center justify-center px-6">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(255,255,255,0.05),transparent)]" />
+    <main className="min-h-screen px-5 py-8 sm:px-8 lg:px-12">
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-xl border border-violet-400/30 bg-violet-500/10 font-display text-sm font-black text-violet-300">SDL</span>
+          <span className="font-display text-sm font-bold tracking-[0.2em] text-white">CONTROL SYSTEM</span>
+        </Link>
+        <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-zinc-400">SUİVEUR DE LIGNE</span>
+      </header>
 
-      <div className="relative z-10 w-full max-w-4xl">
-        <div className="mb-16 text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs tracking-widest text-text-secondary">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent-green animate-pulse-slow" />
-            SYSTEM ONLINE
-          </div>
-          <h1 className="mb-3 font-display text-5xl font-black tracking-wider text-text-primary glow-text md:text-7xl">
-            A.R.B
-          </h1>
-          <p className="font-mono text-sm uppercase tracking-[0.3em] text-text-secondary">C.R.I.A.M</p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 font-mono text-[10px] tracking-[0.22em] text-text-secondary">
-            <span className="rounded-full border border-panelBorder/60 px-3 py-1">HIT THE WALL = +2s</span>
-            <span className="rounded-full border border-panelBorder/60 px-3 py-1">INTERVENTION = +5s</span>
-            <span className="rounded-full border border-accent-red/25 bg-accent-red/10 px-3 py-1 text-accent-red">
-              4 INTERVENTIONS = ELIMINATION
-            </span>
-          </div>
-        </div>
+      <section className="mx-auto max-w-7xl pb-8 pt-20 sm:pt-28">
+        <p className="mb-5 flex items-center gap-2 font-mono text-[11px] tracking-[0.28em] text-violet-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-violet-400 shadow-[0_0_12px_#a78bfa]" />
+          COMPETITION OPERATIONS
+        </p>
+        <h1 className="max-w-5xl font-display text-5xl font-black leading-[0.98] tracking-tight text-white sm:text-7xl lg:text-8xl">
+          ONE TRACK.<br />
+          <span className="text-violet-300">ONE RUNNER.</span><br />
+          ONE SCORE.
+        </h1>
+        <p className="mt-7 max-w-2xl text-base leading-7 text-zinc-400 sm:text-lg">
+          A real-time control room for line-following robot competitions. Draw the queue,
+          run teams one at a time, and keep every point visible to the jury and audience.
+        </p>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {NAV_ITEMS.map((item) => (
-            <Link key={item.href} href={item.href}>
-              <div className="glass-panel group flex h-full cursor-pointer flex-col rounded-xl p-6 transition-all duration-300 hover:border-white/15 hover:shadow-glow-sm">
-                <div className="mb-4 text-3xl opacity-60 transition-opacity group-hover:opacity-90">
-                  {item.icon}
-                </div>
-                <div className="mb-1 font-display text-xs tracking-widest text-text-muted">{item.sub}</div>
-                <h2 className="mb-3 font-display text-xl font-bold text-text-primary">{item.label}</h2>
-                <p className="mt-auto text-sm leading-relaxed text-text-secondary">{item.desc}</p>
-                <div className="mt-4 flex items-center gap-2 font-mono text-xs text-text-secondary opacity-0 transition-opacity group-hover:opacity-100">
-                  OPEN <span>-&gt;</span>
-                </div>
-              </div>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {destinations.map((item) => (
+            <Link key={item.href} href={item.href} className="group panel flex min-h-64 flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-1 hover:border-violet-400/40 hover:bg-zinc-900">
+              <span className="font-mono text-xs tracking-[0.22em] text-violet-300">{item.number} / SDL</span>
+              <h2 className="mt-8 font-display text-2xl font-bold tracking-wide text-white">{item.title}</h2>
+              <p className="mt-3 flex-1 text-sm leading-6 text-zinc-400">{item.description}</p>
+              <span className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 font-mono text-[10px] tracking-[0.18em] text-zinc-300">
+                {item.action}<span className="text-violet-300 transition group-hover:translate-x-1">→</span>
+              </span>
             </Link>
           ))}
         </div>
+      </section>
 
-        <div className="mt-12 text-center font-mono text-xs tracking-wider text-text-muted">
-          African Robotic Brains
-        </div>
-      </div>
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-white/10 py-6 font-mono text-[10px] tracking-[0.18em] text-zinc-600">
+        <span>SDL · LINE FOLLOWER EVENT CONTROL</span>
+        <span>MAX RUN TIME · 10:00</span>
+      </footer>
     </main>
   );
 }

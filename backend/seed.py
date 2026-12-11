@@ -1,6 +1,8 @@
 """
 Run with: python seed.py
-Seeds the database with 16 placeholder teams and initializes the empty bracket shell.
+
+Seeds the database with the legacy 16 placeholder team names. The SDL queue is
+then randomized from the available teams on the Queue & Draw screen.
 """
 
 import os
@@ -9,8 +11,10 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 import models
+import sdl_models  # noqa: F401 — register SDL tables before create_all
 from database import Base, SessionLocal, apply_schema_updates, engine
 from models import Team
+from sdl_models import SDLQueueEntry, SDLRun, SDLScoreEvent, SDLState
 from services.audit import log_action
 from services.bracket_service import TOURNAMENT_TEAM_CAPACITY, seed_bracket
 
@@ -37,7 +41,7 @@ TEAMS = [
 def validate_seed_data() -> None:
     if len(TEAMS) != TOURNAMENT_TEAM_CAPACITY:
         raise ValueError(
-            f"Expected exactly {TOURNAMENT_TEAM_CAPACITY} teams for the roulette flow, found {len(TEAMS)}."
+            f"Expected exactly {TOURNAMENT_TEAM_CAPACITY} teams for initial seed data, found {len(TEAMS)}."
         )
 
     names = [name for name, _seed in TEAMS]
@@ -50,6 +54,12 @@ def validate_seed_data() -> None:
 
 
 def clear_database(db) -> None:
+    # Delete SDL dependents first so the seed command is safe after an SDL event.
+    db.query(SDLScoreEvent).delete()
+    db.query(SDLState).delete()
+    db.query(SDLRun).delete()
+    db.query(SDLQueueEntry).delete()
+
     db.query(models.AuditLog).delete()
     db.query(models.PenaltyEvent).delete()
     db.query(models.RecordEvent).delete()
@@ -86,16 +96,12 @@ def run() -> None:
     try:
         clear_database(db)
         teams = create_teams(db)
-
-        # Create the empty 15-match bracket shell.
-        # Teams are then placed from the roulette page before tournament start.
         seed_bracket(db)
-
         log_action(db, "database_seeded", payload={"teams": [team.name for team in teams]})
 
         print(f"Seeded {len(teams)} teams")
-        print("Created empty bracket with 15 matches")
-        print("Roulette is required to place teams into the bracket before the tournament starts")
+        print("Created the legacy bracket shell (not used by the SDL flow)")
+        print("Open /roulette to draw the SDL running order")
         print("\nTeams:")
         for team in teams:
             print(f"  [{team.seed:2d}] {team.name} (id={team.id})")

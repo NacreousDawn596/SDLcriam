@@ -399,6 +399,10 @@ async def start_next_run(db: Session = Depends(get_db)):
     settings = _settings(db)
     state = _state(db)
     active = db.query(SDLRun).filter(SDLRun.id == state.active_run_id).first() if state.active_run_id else None
+    if active:
+        phase_penalties = _apply_phase_time_penalties(db, active, settings)
+        if phase_penalties:
+            await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=active.id, penalties=phase_penalties))
     if active and _expire_if_needed(db, active, settings):
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=active.id))
     if active is not None:
@@ -436,9 +440,6 @@ async def pause_run(run_id: int, db: Session = Depends(get_db)):
     run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
     if run is None:
         raise HTTPException(404, "Run not found")
-    phase_penalties = _apply_phase_time_penalties(db, run, settings)
-    if phase_penalties:
-        await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
     phase_penalties = _apply_phase_time_penalties(db, run, settings)
     if phase_penalties:
         await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
@@ -509,6 +510,9 @@ async def add_score_action(run_id: int, body: ScoreActionBody, db: Session = Dep
     run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
     if run is None:
         raise HTTPException(404, "Run not found")
+    phase_penalties = _apply_phase_time_penalties(db, run, settings)
+    if phase_penalties:
+        await manager.broadcast(_broadcast_state_event("sdl_phase_time_penalty", run_id=run.id, penalties=phase_penalties))
     if _expire_if_needed(db, run, settings):
         await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=run.id))
         raise HTTPException(409, "The 10-minute maximum has been reached.")

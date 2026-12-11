@@ -32,6 +32,8 @@ export default function QueuePage() {
   const { state, error, refresh } = useSDLState();
   const [name, setName] = useState("");
   const [selected, setSelected] = useState("");
+  const [announcementName, setAnnouncementName] = useState("");
+  const [announcementOpen, setAnnouncementOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
@@ -67,6 +69,7 @@ export default function QueuePage() {
   async function spin() {
     if (spinning || available.length === 0) return;
     const wheelSnapshot = [...available];
+    setAnnouncementOpen(false);
     setSpinWheelTeams(wheelSnapshot);
     setSpinning(true);
     setNotice("");
@@ -85,6 +88,8 @@ export default function QueuePage() {
       setRotation(rotation + 6 * 360 + alignment);
       await new Promise((resolve) => window.setTimeout(resolve, 5350));
       setSelected(drawn.team_name);
+      setAnnouncementName(drawn.team_name);
+      setAnnouncementOpen(true);
       await refresh();
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : "The wheel could not draw a team.");
@@ -283,6 +288,32 @@ export default function QueuePage() {
           {(notice || error) && <div role="status" className="roulette-notice rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] leading-4 text-zinc-300">{notice || error}</div>}
         </aside>
       </section>
+
+      {announcementOpen && announcementName && (
+        <div className="winner-announcement" role="dialog" aria-modal="true" aria-labelledby="winner-announcement-name">
+          <div className="winner-announcement-confetti" aria-hidden="true">
+            <span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span />
+          </div>
+          <section className="winner-announcement-card">
+            <div className="winner-announcement-emblem" aria-hidden="true">
+              <svg viewBox="0 0 64 64" className="h-full w-full" fill="none">
+                <path d="M32 5L39.2 21.4L57 23.3L43.8 35.4L47.5 53L32 43.8L16.5 53L20.2 35.4L7 23.3L24.8 21.4L32 5Z" fill="currentColor" />
+              </svg>
+            </div>
+            <p className="winner-announcement-kicker">THE WHEEL HAS SPOKEN</p>
+            <p className="winner-announcement-label">NEXT TEAM UP</p>
+            <h2 id="winner-announcement-name" className="winner-announcement-name">{announcementName}</h2>
+            <p className="winner-announcement-subtitle">GET READY ON THE STARTING LINE</p>
+            <button
+              autoFocus
+              onClick={() => setAnnouncementOpen(false)}
+              className="winner-announcement-dismiss"
+            >
+              CONTINUE · BACK TO THE WHEEL
+            </button>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

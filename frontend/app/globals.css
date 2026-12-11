@@ -41,28 +41,31 @@ main { position: relative; z-index: 1; }
 .font-display { font-family: "Space Grotesk", "DM Sans", sans-serif; }
 .font-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 
-.wheel-disc {
-  background:
-    conic-gradient(
-      from -12deg,
-      #8b5cf6 0deg 48deg,
-      #24202d 48deg 72deg,
-      #a78bfa 72deg 120deg,
-      #24202d 120deg 144deg,
-      #7c3aed 144deg 192deg,
-      #24202d 192deg 216deg,
-      #c4b5fd 216deg 264deg,
-      #24202d 264deg 288deg,
-      #6d28d9 288deg 336deg,
-      #24202d 336deg 360deg
-    );
+.wheel-stage {
+  filter: drop-shadow(0 28px 40px rgba(0,0,0,0.38));
 }
-.wheel-spinning { animation: spin-wheel 1.05s cubic-bezier(0.16, 0.82, 0.18, 1) both; }
-@keyframes spin-wheel {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(1440deg); }
+.wheel-pointer {
+  filter: drop-shadow(0 8px 12px rgba(251,113,133,0.55));
+  transform-origin: 50% 12%;
+  animation: pointer-idle 2.2s ease-in-out infinite;
+}
+.wheel-result {
+  animation: result-enter 450ms ease-out both;
+}
+@keyframes pointer-idle {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(4px); }
+}
+@keyframes result-enter {
+  from { opacity: 0.65; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

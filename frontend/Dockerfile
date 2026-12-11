@@ -5,7 +5,8 @@ COPY package*.json ./
 RUN npm ci --silent
 
 COPY . .
-RUN npm run build
+# Next.js standalone deployments may not include a public directory in the source tree.
+RUN mkdir -p public && npm run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app

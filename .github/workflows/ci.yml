@@ -55,3 +55,31 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
+
+  docker:
+    name: Docker Compose — build and runtime smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build backend and frontend images
+        run: docker compose build --pull
+      - name: Start the full stack
+        run: docker compose up -d
+      - name: Smoke test backend and frontend
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/health >/dev/null \
+              && curl --fail --silent http://localhost:3000/ >/dev/null; then
+              echo "Backend health endpoint and frontend home page are responding."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs
+          exit 1
+      - name: Stop stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans

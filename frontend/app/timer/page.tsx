@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useSDLState } from "@/hooks/useSDLState";
 import { formatSDLTime, sdlApi } from "@/lib/sdl";
 import { useTimer } from "@/hooks/useTimer";
+import { usePhaseCountdown } from "@/hooks/usePhaseCountdown";
 
 export default function ProjectorPage() {
   const { state, error, loading, refresh } = useSDLState();
@@ -19,8 +20,14 @@ export default function ProjectorPage() {
   const latest = state?.recent_runs.find((entry) => entry.id !== run?.id) ?? (!run ? state?.recent_runs[0] : null);
   const progress = run ? Math.min(100, (elapsed / run.max_time_ms) * 100) : 0;
   const phaseLimitMs = (state?.settings.phase_time_limit_seconds ?? 90) * 1000;
-  const phaseElapsed = useTimer(run?.phase_elapsed_ms ?? 0, run?.status === "running" && !!run?.active_phase);
-  const phaseRemaining = phaseLimitMs - (phaseElapsed % phaseLimitMs);
+  const phaseRemaining = usePhaseCountdown(
+    run?.id ?? null,
+    run?.active_phase ?? null,
+    run?.phase_penalties ?? 0,
+    run?.status ?? "idle",
+    run?.phase_remaining_ms ?? phaseLimitMs,
+    phaseLimitMs,
+  );
   const activePhaseLabel = run?.active_phase ? run.active_phase.replace("phase_", "PHASE ").toUpperCase() : "PHASES COMPLETE";
   const finished = run?.status === "completed" || run?.status === "time_limit";
 

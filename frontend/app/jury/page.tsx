@@ -7,6 +7,7 @@ import { useSDLState } from "@/hooks/useSDLState";
 import { formatSDLTime, sdlApi } from "@/lib/sdl";
 import type { SDLActionType } from "@/lib/sdl";
 import { useTimer } from "@/hooks/useTimer";
+import { usePhaseCountdown } from "@/hooks/usePhaseCountdown";
 
 const PHASES: { key: SDLActionType; label: string }[] = [
   { key: "phase_a", label: "A" },
@@ -27,8 +28,14 @@ export default function JuryPage() {
   const actionEnabled = !!run && run.status === "running" && !busy;
   const currentTeam = state?.teams.find((team) => team.id === run?.team_id);
   const phaseLimitMs = (state?.settings.phase_time_limit_seconds ?? 90) * 1000;
-  const phaseElapsed = useTimer(run?.phase_elapsed_ms ?? 0, run?.status === "running" && !!run?.active_phase);
-  const phaseRemaining = phaseLimitMs - (phaseElapsed % phaseLimitMs);
+  const phaseRemaining = usePhaseCountdown(
+    run?.id ?? null,
+    run?.active_phase ?? null,
+    run?.phase_penalties ?? 0,
+    run?.status ?? "idle",
+    run?.phase_remaining_ms ?? phaseLimitMs,
+    phaseLimitMs,
+  );
   const activePhaseLabel = run?.active_phase ? run.active_phase.replace("phase_", "PHASE ").toUpperCase() : "ALL PHASES DONE";
   const finished = run?.status === "completed" || run?.status === "time_limit";
 

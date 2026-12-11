@@ -592,6 +592,16 @@ async def get_leaderboard(db: Session = Depends(get_db)):
     settings = _settings(db)
     teams = db.query(Team).order_by(Team.id.asc()).all()
     runs = db.query(SDLRun).order_by(SDLRun.id.desc()).all()
+    for active in runs:
+        if active.status != "running":
+            continue
+        penalties = _apply_phase_time_penalties(db, active, settings)
+        if penalties:
+            await manager.broadcast(_broadcast_state_event(
+                "sdl_phase_time_penalty", run_id=active.id, penalties=penalties
+            ))
+        if _expire_if_needed(db, active, settings):
+            await manager.broadcast(_broadcast_state_event("sdl_run_time_limit", run_id=active.id))
     latest_by_team: dict[int, SDLRun] = {}
     for run in runs:
         latest_by_team.setdefault(run.team_id, run)

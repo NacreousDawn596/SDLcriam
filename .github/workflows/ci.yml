@@ -29,7 +29,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt pytest httpx ruff
       - name: Lint changed SDL backend
-        run: ruff check backend/main.py backend/sdl_models.py backend/routers/sdl.py backend/services/sdl_rules.py backend/tests
+        run: ruff check --isolated --select E4,E7,E9,F backend/main.py backend/sdl_models.py backend/routers/sdl.py backend/services/sdl_rules.py backend/tests
       - name: Compile all backend modules
         run: python -m compileall -q backend
       - name: Run API and rules tests

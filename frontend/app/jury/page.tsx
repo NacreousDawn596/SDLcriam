@@ -31,7 +31,6 @@ export default function JuryPage() {
   const phaseRemaining = usePhaseCountdown(
     run?.id ?? null,
     run?.active_phase ?? null,
-    run?.phase_penalties ?? 0,
     run?.status ?? "idle",
     run?.phase_remaining_ms ?? phaseLimitMs,
     phaseLimitMs,
@@ -118,7 +117,7 @@ export default function JuryPage() {
             <div className="jury-phase-clock mt-3 flex items-center justify-between gap-3 rounded-xl border border-violet-300/25 bg-violet-500/[0.08] px-4 py-3">
               <div>
                 <p className="font-mono text-[8px] font-bold tracking-[0.18em] text-violet-200/70">{activePhaseLabel}</p>
-                <p className="mt-1 text-[10px] text-zinc-400">{run.phase_penalties ? "−" + run.phase_penalties * (state?.settings.phase_time_penalty_points ?? 30) + " PTS TIME PENALTIES" : "90 SECOND PHASE LIMIT"}</p>
+                <p className="mt-1 text-[10px] text-zinc-400">{run.phase_penalties ? "−" + (state?.settings.phase_time_penalty_points ?? 30) + " PTS TIME PENALTY" : "90 SECOND PHASE LIMIT"}</p>
               </div>
               <p className={"font-display text-3xl font-black tabular-nums " + (phaseRemaining <= 10000 ? "text-rose-300" : "text-violet-100")}>{formatSDLTime(phaseRemaining)}</p>
             </div>

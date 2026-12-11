@@ -121,26 +121,27 @@ def _active_phase_state(run: SDLRun, events: list[SDLScoreEvent], settings: SDLS
     )
     elapsed_ms = max(0, min(_elapsed_ms(run), settings.max_time_ms) - phase_started_at_ms)
     interval_ms = settings.phase_time_limit_seconds * 1000
-    elapsed_in_interval = elapsed_ms % interval_ms
-    phase_penalties = sum(
-        1
-        for event in events
-        if event.action_type == "phase_time_penalty"
+    phase_elapsed_ms = min(elapsed_ms, interval_ms)
+    phase_remaining_ms = max(0, interval_ms - elapsed_ms)
+    phase_penalties = int(any(
+        event.action_type == "phase_time_penalty"
         and _event_metadata(event).get("phase") == active_phase
-    )
+        for event in events
+    ))
     return {
         "active_phase": active_phase,
-        "phase_elapsed_ms": elapsed_in_interval,
-        "phase_remaining_ms": interval_ms - elapsed_in_interval,
+        "phase_elapsed_ms": phase_elapsed_ms,
+        "phase_remaining_ms": phase_remaining_ms,
         "phase_penalties": phase_penalties,
     }
 
 
 def _apply_phase_time_penalties(db: Session, run: SDLRun, settings: SDLSettings) -> list[dict]:
-    """Persist one penalty per expired 90-second interval while the current phase remains incomplete.
+    """Persist exactly one penalty when a phase first reaches its time limit.
 
-    A unique marker row makes interval processing idempotent even when the projector
-    and jury phone poll /state at nearly the same time.
+    The unique marker row makes this idempotent when the jury and projector
+    poll /state at nearly the same time. The phase clock remains at zero after
+    the penalty until the jury validates the phase.
     """
     if run.status != "running":
         return []
@@ -164,50 +165,45 @@ def _apply_phase_time_penalties(db: Session, run: SDLRun, settings: SDLSettings)
     )
     elapsed_ms = max(0, min(_elapsed_ms(run), settings.max_time_ms) - phase_started_at_ms)
     interval_ms = settings.phase_time_limit_seconds * 1000
-    intervals_due = elapsed_ms // interval_ms
-    if intervals_due <= 0:
+    if elapsed_ms < interval_ms:
         return []
 
-    recorded = {
-        int(_event_metadata(event).get("interval_index", 1))
-        for event in events
-        if event.action_type == "phase_time_penalty"
+    # Any recorded penalty for this phase means its one-time time penalty is done.
+    if any(
+        event.action_type == "phase_time_penalty"
         and _event_metadata(event).get("phase") == active_phase
-    }
-    created: list[dict] = []
-    for interval_index in range(1, intervals_due + 1):
-        if interval_index in recorded:
-            continue
+        for event in events
+    ):
+        return []
 
-        marker = SDLPhasePenaltyMarker(
-            run_id=run.id,
-            phase_key=active_phase,
-            interval_index=interval_index,
-        )
-        event = SDLScoreEvent(
-            run_id=run.id,
-            action_type="phase_time_penalty",
-            label=f"Time penalty — {PHASE_LABELS[active_phase]}",
-            points_delta=-abs(settings.phase_time_penalty_points),
-            metadata_json=json.dumps({
-                "phase": active_phase,
-                "interval_index": interval_index,
-                "elapsed_ms": phase_started_at_ms + interval_index * interval_ms,
-                "limit_ms": interval_ms,
-            }),
-            source="system",
-        )
-        db.add(marker)
-        db.add(event)
-        try:
-            db.commit()
-            db.refresh(event)
-            created.append(_event_payload(event))
-        except IntegrityError:
-            # Another concurrent poll already recorded this exact phase interval.
-            db.rollback()
-            run = db.query(SDLRun).filter(SDLRun.id == run.id).first()
-    return created
+    marker = SDLPhasePenaltyMarker(
+        run_id=run.id,
+        phase_key=active_phase,
+        interval_index=1,
+    )
+    event = SDLScoreEvent(
+        run_id=run.id,
+        action_type="phase_time_penalty",
+        label=f"Time penalty — {PHASE_LABELS[active_phase]}",
+        points_delta=-abs(settings.phase_time_penalty_points),
+        metadata_json=json.dumps({
+            "phase": active_phase,
+            "interval_index": 1,
+            "elapsed_ms": phase_started_at_ms + interval_ms,
+            "limit_ms": interval_ms,
+        }),
+        source="system",
+    )
+    db.add(marker)
+    db.add(event)
+    try:
+        db.commit()
+        db.refresh(event)
+        return [_event_payload(event)]
+    except IntegrityError:
+        # Another concurrent poll already recorded this phase's one penalty.
+        db.rollback()
+        return []
 
 
 def _run_payload(db: Session, run: SDLRun, settings: SDLSettings) -> dict:

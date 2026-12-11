@@ -207,13 +207,13 @@ def test_skip_waiting_team_preserves_queue_entry_and_excludes_it_from_start(app_
     assert skipped_entry["status"] == "skipped"
 
 
-def test_phase_timer_repeats_penalty_until_phase_is_validated_and_resets_next_phase(app_client):
+def test_phase_timer_penalizes_once_then_stays_at_zero_until_next_phase(app_client):
     client, session_factory = app_client
     client.post("/api/sdl/teams", json={"name": "PhaseClockBot"})
     client.post("/api/sdl/queue/draw")
     run_id = client.post("/api/sdl/runs/start-next").json()["id"]
 
-    # First 90-second interval expires while Phase A is still incomplete.
+    # Phase A expires after 90 seconds: one -30 penalty, clock stays at zero.
     with session_factory() as db:
         run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
         run.started_at = datetime.utcnow() - timedelta(seconds=95)
@@ -223,26 +223,29 @@ def test_phase_timer_repeats_penalty_until_phase_is_validated_and_resets_next_ph
     assert first_expiry["active_phase"] == "phase_a"
     assert first_expiry["score"] == -30
     assert first_expiry["phase_penalties"] == 1
-    assert 0 < first_expiry["phase_remaining_ms"] <= 90_000
+    assert first_expiry["phase_elapsed_ms"] == 90_000
+    assert first_expiry["phase_remaining_ms"] == 0
 
-    # A second 90-second interval expires; the same phase is still active.
+    # Much more time passes, but the same phase gets no more penalties or time.
     with session_factory() as db:
         run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
         run.started_at = datetime.utcnow() - timedelta(seconds=185)
         db.commit()
 
-    second_expiry = client.get("/api/sdl/state").json()["active_run"]
-    assert second_expiry["active_phase"] == "phase_a"
-    assert second_expiry["score"] == -60
-    assert second_expiry["phase_penalties"] == 2
+    still_expired = client.get("/api/sdl/state").json()["active_run"]
+    assert still_expired["active_phase"] == "phase_a"
+    assert still_expired["score"] == -30
+    assert still_expired["phase_penalties"] == 1
+    assert still_expired["phase_elapsed_ms"] == 90_000
+    assert still_expired["phase_remaining_ms"] == 0
     phase_a_penalties = [
-        event for event in second_expiry["events"]
+        event for event in still_expired["events"]
         if event["action_type"] == "phase_time_penalty"
         and event["metadata"].get("phase") == "phase_a"
     ]
-    assert [event["metadata"]["interval_index"] for event in phase_a_penalties] == [1, 2]
+    assert len(phase_a_penalties) == 1
 
-    # Completing A starts a fresh 90-second clock for B.
+    # Validating A starts B with a fresh 90-second countdown.
     validated = client.post(
         f"/api/sdl/runs/{run_id}/actions",
         json={"action_type": "phase_a"},
@@ -250,9 +253,10 @@ def test_phase_timer_repeats_penalty_until_phase_is_validated_and_resets_next_ph
     assert validated.status_code == 200
     assert validated.json()["active_phase"] == "phase_b"
     assert validated.json()["phase_elapsed_ms"] < 1000
-    assert validated.json()["score"] == 40
+    assert validated.json()["phase_remaining_ms"] > 89_000
+    assert validated.json()["score"] == 70
 
-    # B also receives its own first penalty after its own 90 seconds.
+    # B gets its own one-time penalty after its own 90 seconds.
     with session_factory() as db:
         run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
         run.started_at = datetime.utcnow() - timedelta(seconds=280)
@@ -260,5 +264,23 @@ def test_phase_timer_repeats_penalty_until_phase_is_validated_and_resets_next_ph
 
     phase_b_expiry = client.get("/api/sdl/state").json()["active_run"]
     assert phase_b_expiry["active_phase"] == "phase_b"
-    assert phase_b_expiry["score"] == 10
+    assert phase_b_expiry["score"] == 40
     assert phase_b_expiry["phase_penalties"] == 1
+    assert phase_b_expiry["phase_remaining_ms"] == 0
+
+    # A further interval still does not deduct anything from Phase B.
+    with session_factory() as db:
+        run = db.query(SDLRun).filter(SDLRun.id == run_id).first()
+        run.started_at = datetime.utcnow() - timedelta(seconds=370)
+        db.commit()
+
+    phase_b_still_expired = client.get("/api/sdl/state").json()["active_run"]
+    assert phase_b_still_expired["score"] == 40
+    assert phase_b_still_expired["phase_penalties"] == 1
+    assert phase_b_still_expired["phase_remaining_ms"] == 0
+    phase_b_penalties = [
+        event for event in phase_b_still_expired["events"]
+        if event["action_type"] == "phase_time_penalty"
+        and event["metadata"].get("phase") == "phase_b"
+    ]
+    assert len(phase_b_penalties) == 1

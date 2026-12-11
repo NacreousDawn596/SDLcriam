@@ -6,15 +6,13 @@ import { useEffect, useRef, useState } from "react";
  * Counts down from the server's current phase remaining time.
  *
  * The API refreshes every second, but this hook deliberately does NOT restart
- * on every refresh. It re-syncs only when the run, phase, phase penalty count,
- * or running/paused status changes. When a 90-second interval expires, the
- * backend records the -30 event and increments phasePenalties; that is the
- * signal to start the same phase's next countdown interval.
+ * on every refresh. It re-syncs only when the run, phase, or running/paused
+ * status changes. Once the countdown reaches zero, it remains there until the
+ * jury validates the phase and the next phase starts with a fresh countdown.
  */
 export function usePhaseCountdown(
   runId: number | null,
   activePhase: string | null,
-  phasePenalties: number,
   status: string,
   serverRemainingMs: number,
   limitMs: number,
@@ -41,7 +39,7 @@ export function usePhaseCountdown(
     }, 50);
 
     return () => window.clearInterval(intervalId);
-  }, [runId, activePhase, phasePenalties, status, limitMs]);
+  }, [runId, activePhase, status, limitMs]);
 
   return remainingMs;
 }

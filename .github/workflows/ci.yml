@@ -70,8 +70,8 @@ jobs:
       - name: Smoke test backend and frontend
         run: |
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://localhost:8000/health >/dev/null \
-              && curl --fail --silent http://localhost:3000/ >/dev/null; then
+            if curl --fail --silent http://localhost:5070/health >/dev/null \
+              && curl --fail --silent http://localhost:5070/ >/dev/null; then
               echo "Backend health endpoint and frontend home page are responding."
               exit 0
             fi

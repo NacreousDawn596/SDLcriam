@@ -1,6 +1,6 @@
 import type { PenaltyType, TeamPenaltySummary } from "@/types";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 const REQUEST_TIMEOUT_MS = 8000;
 
 async function req<T>(path: string, opts?: RequestInit): Promise<T> {
@@ -80,4 +80,4 @@ export const api = {
     req<any[]>(`/api/logs/?limit=${limit}${match_id ? `&match_id=${match_id}` : ""}`),
 };
 
-export const WS_URL = BASE.replace(/^http/, "ws") + "/ws";
+export const WS_URL = typeof window !== "undefined"\n  ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`\n  : (BASE ? BASE.replace(/^http/, "ws") : "ws://localhost:5070") + "/ws";

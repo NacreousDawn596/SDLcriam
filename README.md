@@ -159,7 +159,7 @@ The interface uses **Space Grotesk** for display typography and **JetBrains Mono
 
 ## Architecture
 
-The frontend and backend are separate services.
+The frontend and backend are separate internal services, exposed through a single Nginx gateway on port **5070**. Browser requests to `/api/*` and `/ws` are proxied to FastAPI; all other paths are served by Next.js.
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
